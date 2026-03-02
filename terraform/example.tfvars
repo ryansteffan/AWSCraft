@@ -39,19 +39,37 @@ MinecraftServerDescription = "A Minecraft server deployed on AWS using AWSCraft.
 # This must be the same as what you have configured in the server.properties file for your Minecraft server.
 MinecraftServerPort = 25565
 
-# Enable support for API authentication using AWS Cognito.
-# When this is set to true, a Cognito User Pool will be created to manage users who have access to the Minecraft server, and the API Gateway will be configured to use this user pool for authentication.
-# When false the API will be treated as public and allow for anyone to call it.
-EnableAuth = true
+# Enable authentication requirement for access to the Minecraft server state API.
+# Public access includes the ability to:
+# - Start the server
+# - Access the status of the server
+EnablePublicAccess = false
+
+# Enable the management WebUI (and associated API) for the minecraft server.
+# This is required if you want to register new users to have access to a private server.
+EnableWebUI = true
+
+# The globally unique name for the S3 bucket used to host the web UI file.
+WebUIBucketName = "my-awscraft-webui-bucket"
+
+# The regions to allow access to the web UI from. 
+# Region codes can be found here: https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
+WebUIAllowedRegions = ["US"]
+
+MinecraftAuthCallbackURL = "http://localhost:3000/callback"
+MinecraftAuthLogoutURL   = "http://localhost:3000/logout"
+
+# -------------
+# USER SETTINGS
+# -------------
+# NOTE: You only need to configure these if you have EnablePublicAccess set to false,
+#       or if you have EnableWebUI set to true, as both of these require a basic level 
+#       of authentication to be setup to ensure the security of your server.
 
 # The email address to use for the default admin user in the Cognito User Pool. 
-# This user will be added to the admin group and can be used to log in and manage the server through the API.
+# This user will be added to the admin group and can be used to log in and manage the server via the web UI.
 AdminEmailAddress = "example@example.com"
 
 # The temporary password for the default admin user in the Cognito User Pool. 
-# This should be changed immediately after the first login to ensure the security of the admin account.
+# You will be prompted to change this password upon first login.
 AdminPassword = "examplePassword123!"
-
-EnableWebUI = true
-
-WebUIBucketName = "my-awscraft-webui-bucket"

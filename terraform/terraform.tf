@@ -63,7 +63,7 @@ variable "EBSSize" {
   description = "The size of the EBS volume attached to the EC2 instance in GB."
 }
 
-variable "EnableAuth" {
+variable "EnablePublicAccess" {
   type        = bool
   description = "Whether to setup Cognito for authentication. If false, the API will be open to the public and anyone can access it."
   default     = false
@@ -90,6 +90,29 @@ variable "WebUIAllowedRegions" {
   type        = list(string)
   description = "A list of country codes to allow access to the web UI. This is used to configure the geo restriction settings for the CloudFront distribution. For a list of country codes, see: https://en.wikipedia.org/wiki/ISO_3166-1"
   default     = ["US", "CA"]
+}
+
+variable "WebUIBucketName" {
+  type        = string
+  description = "A globally unique name for the S3 bucket to host the web UI files."
+}
+
+variable "MinecraftAuthCallbackURL" {
+  type        = string
+  description = "The callback URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
+  default     = "http://localhost:3000/callback"
+}
+
+variable "MinecraftAuthLogoutURL" {
+  type        = string
+  description = "The logout URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
+  default     = "http://localhost:3000/logout"
+}
+
+variable "MinecraftAuthLogoutURL" {
+  type        = string
+  description = "The logout URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
+  default     = "http://localhost:3000/logout"
 }
 
 # ----------------------------------------------------
@@ -189,10 +212,12 @@ resource "aws_route_table_association" "MinecraftPublicSubnetRouteTableAssociati
 # Setup Cognito if auth is enabled
 # --------------------------------
 module "MinecraftAPIAuth" {
-  source                 = "./modules/auth"
-  count                  = var.EnableAuth ? 1 : 0
-  MinecraftAdminUsername = var.AdminEmailAddress
-  MinecraftAdminPassword = var.AdminPassword
+  source                   = "./modules/auth"
+  count                    = !var.EnablePublicAccess || var.EnableWebUI ? 1 : 0
+  MinecraftAdminUsername   = var.AdminEmailAddress
+  MinecraftAdminPassword   = var.AdminPassword
+  MinecraftAuthCallbackURL = var.MinecraftAuthCallbackURL
+  MinecraftAuthLogoutURL   = var.MinecraftAuthLogoutURL
 }
 
 # ----------------------------------
@@ -487,7 +512,7 @@ resource "aws_apigatewayv2_api" "MinecraftAPI" {
 
 # Create an authorizer for the API if auth is enabled
 resource "aws_apigatewayv2_authorizer" "MinecraftAPIAuthorizer" {
-  count            = var.EnableAuth ? 1 : 0
+  count            = !var.EnablePublicAccess || var.EnableWebUI ? 1 : 0
   name             = "MinecraftAPIAuthorizer"
   authorizer_type  = "JWT"
   api_id           = aws_apigatewayv2_api.MinecraftAPI.id
@@ -523,8 +548,8 @@ resource "aws_apigatewayv2_integration" "StartServerIntegration" {
 resource "aws_apigatewayv2_route" "ListInstancesEndpoint" {
   api_id             = aws_apigatewayv2_api.MinecraftAPI.id
   route_key          = "GET /api/list-instances"
-  authorization_type = var.EnableAuth ? "JWT" : "NONE"
-  authorizer_id      = var.EnableAuth ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
+  authorization_type = !var.EnablePublicAccess ? "JWT" : "NONE"
+  authorizer_id      = !var.EnablePublicAccess ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
 
   target = "integrations/${aws_apigatewayv2_integration.ListInstancesIntegration.id}"
 }
@@ -532,8 +557,8 @@ resource "aws_apigatewayv2_route" "ListInstancesEndpoint" {
 resource "aws_apigatewayv2_route" "ServerStatusEndpoint" {
   api_id             = aws_apigatewayv2_api.MinecraftAPI.id
   route_key          = "GET /api/status"
-  authorization_type = var.EnableAuth ? "JWT" : "NONE"
-  authorizer_id      = var.EnableAuth ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
+  authorization_type = !var.EnablePublicAccess ? "JWT" : "NONE"
+  authorizer_id      = !var.EnablePublicAccess ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
 
   target = "integrations/${aws_apigatewayv2_integration.ServerStatusIntegration.id}"
 }
@@ -541,8 +566,8 @@ resource "aws_apigatewayv2_route" "ServerStatusEndpoint" {
 resource "aws_apigatewayv2_route" "StartServerEndpoint" {
   api_id             = aws_apigatewayv2_api.MinecraftAPI.id
   route_key          = "POST /api/start"
-  authorization_type = var.EnableAuth ? "JWT" : "NONE"
-  authorizer_id      = var.EnableAuth ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
+  authorization_type = !var.EnablePublicAccess ? "JWT" : "NONE"
+  authorizer_id      = !var.EnablePublicAccess ? aws_apigatewayv2_authorizer.MinecraftAPIAuthorizer[0].id : null
 
   target = "integrations/${aws_apigatewayv2_integration.StartServerIntegration.id}"
 }
@@ -637,15 +662,6 @@ resource "aws_iam_instance_profile" "MinecraftEC2InstanceIAMProfile" {
   role = aws_iam_role.MinecraftEC2Role.name
 }
 
-# Create ssh keys for the EC2 instance
-# resource "aws_key_pair" "MinecraftEC2KeyPair" {
-#   public_key = file("../ssh/minecraft_key.pub")
-
-#   tags = {
-#     "Name" = "MinecraftServerKeyPair"
-#   }
-# }
-
 # Create the EC2 instance for the Minecraft server
 resource "aws_instance" "MinecraftServerInstance" {
   ami                  = data.aws_ami.Ubuntu2404AMI.id
@@ -690,7 +706,7 @@ module "MinecraftWebUI" {
   source = "./modules/webui"
   count  = var.EnableWebUI ? 1 : 0
 
-  MinecraftWebUIBucketName = "my-test-awscraft-webui-bucket"
+  MinecraftWebUIBucketName = var.WebUIBucketName
   MinecraftWebUIBuildDir   = "../src/webui/out"
   WebUIAllowedRegions      = var.WebUIAllowedRegions
 }
@@ -707,8 +723,6 @@ output "PostDeploymentReport" {
 
   Here is the details of your deployment:
   - API Gateway URL: ${aws_apigatewayv2_stage.MinecraftAPIProductionStage.invoke_url}
-  - API Gateway Authorizer Enabled: ${var.EnableAuth ? "Yes" : "No"}
-  - Cognito User Pool Endpoint: ${var.EnableAuth ? module.MinecraftAPIAuth[0].MinecraftUserPoolEndpoint : "N/A"}
   - S3 Bucket Name: ${aws_s3_bucket.MinecraftData.bucket}
   - EC2 Instance ID: ${aws_instance.MinecraftServerInstance.id}
   - EC2 Instance Public IP: ${aws_instance.MinecraftServerInstance.public_ip}

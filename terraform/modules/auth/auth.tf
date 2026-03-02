@@ -13,6 +13,24 @@ variable "MinecraftAdminPassword" {
   sensitive   = true
 }
 
+variable "MinecraftAuthCallbackURL" {
+  description = "The callback URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
+  type        = string
+  default     = "http://localhost:3000/callback"
+}
+
+variable "MinecraftAuthLogoutURL" {
+  description = "The logout URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
+  type        = string
+  default     = "http://localhost:3000/logout"
+}
+
+variable "HostedUIDomain" {
+  description = "The domain for the hosted UI."
+  type        = string
+  default     = "minecraft-auth"
+}
+
 # Create a user pool for managing users who have access to the Minecraft server.
 resource "aws_cognito_user_pool" "MinecraftUserPool" {
   name = "MinecraftUserPool"
@@ -31,6 +49,16 @@ resource "aws_cognito_user_pool" "MinecraftUserPool" {
 resource "aws_cognito_user_pool_client" "MinecraftPKCEClient" {
   name         = "MinecraftPKCEClient"
   user_pool_id = aws_cognito_user_pool.MinecraftUserPool.id
+
+  generate_secret = false
+
+  allowed_oauth_flows_user_pool_client = true
+  callback_urls                        = [var.MinecraftAuthCallbackURL]
+  default_redirect_uri                 = var.MinecraftAuthCallbackURL
+  logout_urls                          = [var.MinecraftAuthLogoutURL]
+  allowed_oauth_flows                  = ["code"]
+  allowed_oauth_scopes                 = ["email", "openid", "profile"]
+  supported_identity_providers         = ["COGNITO"]
 }
 
 # Create a user group for people that have access to the admin API of the Minecraft server.
@@ -61,6 +89,12 @@ resource "aws_cognito_user_in_group" "DefaultAdminMembership" {
   user_pool_id = aws_cognito_user_pool.MinecraftUserPool.id
   username     = aws_cognito_user.DefaultAdminUser.username
   group_name   = aws_cognito_user_group.MinecraftAdminsGroup.name
+}
+
+# Setup a domain to use for the hosted UI. 
+resource "aws_cognito_user_pool_domain" "MinecraftUserPoolDomain" {
+  domain       = var.HostedUIDomain
+  user_pool_id = aws_cognito_user_pool.MinecraftUserPool.id
 }
 
 output "MinecraftUserPoolEndpoint" {
