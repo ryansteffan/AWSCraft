@@ -4,6 +4,13 @@ import React from "react";
 import { useEffect } from "react";
 import { useAuth } from "react-oidc-context";
 
+/**
+ * This component handles high level authentication logic across the application.
+ * It checks for a user being logged in and if they are an admin.
+ * Routes should do their own checks to be sure that users are authenticated as well
+ * @param allowedPaths - An array of paths that should be accessible without authentication (e.g. callback and logout pages)
+ * @returns The children components if the user is authenticated and has the required permissions, otherwise it shows an error message or redirects to login
+ */
 export default function AuthGateway({
 	children,
 	allowedPaths = [],
@@ -52,6 +59,19 @@ export default function AuthGateway({
 			}
 		}
 	}, [allowedPaths, auth, currentPath, setError]);
+
+	useEffect(() => {
+		if (auth.isAuthenticated) {
+			const userGroups = auth.user?.profile["cognito:groups"] as string[];
+			if (!userGroups.includes("MinecraftAdminsGroup")) {
+				setError(
+					"Access denied: You do not have permission to view this page.",
+				);
+			} else {
+				setError(null);
+			}
+		}
+	}, [auth.isAuthenticated, auth.user?.profile]);
 
 	if (error) {
 		return (

@@ -1,8 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useAuth } from "react-oidc-context";
 
+/**
+ * Header component for the AWSCraft web UI. Displays the application title and navigation links.
+ * @returns The header component.
+ */
 export default function Header() {
+	const auth = useAuth();
+
+	const handleLogout = () => {
+		if (auth.isAuthenticated) {
+			void auth.signoutRedirect();
+		}
+	};
+
 	return (
 		<Navigation>
 			<Title />
@@ -10,23 +23,31 @@ export default function Header() {
 				<NavigationItem href="/" label="Home" />
 				<NavigationItem href="/servers" label="Servers" />
 				<NavigationItem href="/users" label="Users" />
-				<NavigationItem href="/settings" label="Settings" />
 			</div>
-			<LogoutButton onClick={() => console.log("Logout pressed")} />
+			<LogoutButton onClick={handleLogout} />
 		</Navigation>
 	);
 }
 
+/**
+ * Navigation component that wraps the header content. Provides styling for the navigation bar.
+ * @param children The child components to be rendered within the navigation bar.
+ * @returns The navigation component.
+ */
 function Navigation({ children }: { children: React.ReactNode }) {
 	return (
 		<nav>
-			<ul className="flex items-center border-white border shadow-2xl shadow-blue-950 rounded-md ml-3 mr-3 mt-2 p-2 gap-4">
+			<ul className="flex items-center border-white border shadow-xl shadow-blue-950 rounded-md ml-3 mr-3 mt-2 p-2 gap-4">
 				{children}
 			</ul>
 		</nav>
 	);
 }
 
+/**
+ * Title component that displays the application name in the header.
+ * @returns The title component.
+ */
 function Title() {
 	return (
 		<>
@@ -37,6 +58,12 @@ function Title() {
 	);
 }
 
+/**
+ * Navigation item component that represents a single link in the navigation bar.
+ * @param href The URL the navigation item links to.
+ * @param label The text label for the navigation item.
+ * @returns The navigation item component.
+ */
 function NavigationItem({ href, label }: { href: string; label: string }) {
 	return (
 		<>
@@ -47,6 +74,11 @@ function NavigationItem({ href, label }: { href: string; label: string }) {
 	);
 }
 
+/**
+ * Logout button component that allows the user to sign out.
+ * @param onClick The function to call when the button is clicked.
+ * @returns The logout button component.
+ */
 function LogoutButton({ onClick }: { onClick?: () => void }) {
 	return (
 		<li className="ml-auto mr-2">

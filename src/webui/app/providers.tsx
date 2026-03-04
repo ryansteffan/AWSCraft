@@ -1,11 +1,16 @@
 "use client";
 
-import { getAuthConfig } from "@/lib/fetch-auth";
+import { getAuthConfig } from "@/lib/fetchAuth";
 import AuthConfig from "@/types/authConfig";
 import React from "react";
 import { AuthProvider } from "react-oidc-context";
 import AuthGateway from "./auth-gateway";
 
+/**
+ * Providers component that wraps the application with necessary context providers, such as authentication. It fetches the authentication configuration and initializes the AuthProvider with it.
+ * @param children The child components to be rendered within the providers.
+ * @returns The providers component.
+ */
 export default function Providers({ children }: { children: React.ReactNode }) {
 	const [authConfigState, setAuthConfigState] = React.useState<
 		AuthConfig | undefined
