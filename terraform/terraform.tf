@@ -109,12 +109,6 @@ variable "MinecraftAuthLogoutURL" {
   default     = "http://localhost:3000/logout"
 }
 
-variable "MinecraftAuthLogoutURL" {
-  type        = string
-  description = "The logout URL for the Minecraft server authentication. This should be the URL of the web UI or mod that will be used for authentication."
-  default     = "http://localhost:3000/logout"
-}
-
 # ----------------------------------------------------
 # Create a VPC for the Minecraft server infrastructure
 # ----------------------------------------------------

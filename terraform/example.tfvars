@@ -47,7 +47,7 @@ EnablePublicAccess = false
 
 # Enable the management WebUI (and associated API) for the minecraft server.
 # This is required if you want to register new users to have access to a private server.
-EnableWebUI = true
+EnableWebUI = false
 
 # The globally unique name for the S3 bucket used to host the web UI file.
 WebUIBucketName = "my-awscraft-webui-bucket"
