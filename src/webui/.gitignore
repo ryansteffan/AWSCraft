@@ -42,3 +42,4 @@ next-env.d.ts
 
 # Ignore the auto config file.
 public/auth-config.json
+public/api-config.json

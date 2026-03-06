@@ -101,6 +101,10 @@ output "MinecraftUserPoolEndpoint" {
   value = aws_cognito_user_pool.MinecraftUserPool.endpoint
 }
 
+output "MinecraftAuthAuthority" {
+	value = format("https://%s", aws_cognito_user_pool.MinecraftUserPool.endpoint)
+}
+
 output "MinecraftPKCEClientID" {
   value = aws_cognito_user_pool_client.MinecraftPKCEClient.id
 }

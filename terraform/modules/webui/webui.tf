@@ -14,6 +14,13 @@ variable "WebUIAllowedRegions" {
   default     = ["US", "CA"]
 }
 
+locals {
+  webui_runtime_config_files = toset([
+    "api-config.json",
+    "auth-config.json",
+  ])
+}
+
 # Create an S3 bucket to host the web UI
 resource "aws_s3_bucket" "webui_bucket" {
   bucket = var.MinecraftWebUIBucketName
@@ -144,7 +151,7 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
 
 # Upload the web UI static files to the S3 bucket
 resource "aws_s3_object" "webui_files" {
-  for_each = fileset(var.MinecraftWebUIBuildDir, "**")
+  for_each = setsubtract(fileset(var.MinecraftWebUIBuildDir, "**"), local.webui_runtime_config_files)
 
   bucket = aws_s3_bucket.webui_bucket.id
   key    = each.value
@@ -163,4 +170,16 @@ resource "aws_s3_object" "webui_files" {
     }[split(".", each.value)[length(split(".", each.value)) - 1]],
     "application/octet-stream"
   )
+}
+
+output "BucketID" {
+  value = aws_s3_bucket.webui_bucket.id
+}
+
+output "CloudFrontDomainName" {
+  value = aws_cloudfront_distribution.s3_distribution.domain_name
+}
+
+output "CloudFrontURL" {
+  value = format("https://%s", aws_cloudfront_distribution.s3_distribution.domain_name)
 }

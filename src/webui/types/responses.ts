@@ -5,3 +5,8 @@ export interface ListInstancesResponse {
 	message: string;
 	instances: Instance[];
 }
+
+export interface MutationResponse {
+	success: boolean;
+	message: string;
+}

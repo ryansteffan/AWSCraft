@@ -109,6 +109,16 @@ variable "MinecraftAuthLogoutURL" {
   default     = "http://localhost:3000/logout"
 }
 
+locals {
+  MinecraftAuthCallbackOrigin = regex("https?://[^/]+", var.MinecraftAuthCallbackURL)
+  MinecraftAuthLogoutOrigin   = regex("https?://[^/]+", var.MinecraftAuthLogoutURL)
+  MinecraftAPIAllowedOrigins  = distinct([
+    "http://localhost:3000",
+    local.MinecraftAuthCallbackOrigin,
+    local.MinecraftAuthLogoutOrigin,
+  ])
+}
+
 # ----------------------------------------------------
 # Create a VPC for the Minecraft server infrastructure
 # ----------------------------------------------------
@@ -502,6 +512,12 @@ resource "aws_apigatewayv2_api" "MinecraftAPI" {
   name          = "MinecraftAPI"
   description   = "The api gateway to handle requests for the Minecraft server"
   protocol_type = "HTTP"
+  cors_configuration {
+    allow_origins     = local.MinecraftAPIAllowedOrigins
+    allow_methods     = ["GET", "POST", "OPTIONS"]
+    allow_credentials = true
+    allow_headers     = ["*"]
+  }
 }
 
 # Create an authorizer for the API if auth is enabled
@@ -703,6 +719,57 @@ module "MinecraftWebUI" {
   MinecraftWebUIBucketName = var.WebUIBucketName
   MinecraftWebUIBuildDir   = "../src/webui/out"
   WebUIAllowedRegions      = var.WebUIAllowedRegions
+}
+
+locals {
+  MinecraftWebUIAuthConfig = {
+    authority                = try(module.MinecraftAPIAuth[0].MinecraftAuthAuthority, null)
+    client_id                = try(module.MinecraftAPIAuth[0].MinecraftPKCEClientID, null)
+    redirect_uri             = var.MinecraftAuthCallbackURL
+    post_logout_redirect_uri = var.MinecraftAuthLogoutURL
+    response_type            = "code"
+    scope                    = "email openid profile"
+  }
+
+  MinecraftWebUIAPIConfig = {
+    baseURL = aws_apigatewayv2_stage.MinecraftAPIProductionStage.invoke_url
+  }
+}
+
+resource "aws_s3_object" "MinecraftWebUIAuthConfigObject" {
+  count = var.EnableWebUI ? 1 : 0
+
+  bucket        = module.MinecraftWebUI[0].BucketID
+  key           = "auth-config.json"
+  content       = jsonencode(local.MinecraftWebUIAuthConfig)
+  content_type  = "application/json"
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+resource "aws_s3_object" "MinecraftWebUIAPIConfigObject" {
+  count = var.EnableWebUI ? 1 : 0
+
+  bucket        = module.MinecraftWebUI[0].BucketID
+  key           = "api-config.json"
+  content       = jsonencode(local.MinecraftWebUIAPIConfig)
+  content_type  = "application/json"
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+output "MinecraftAPIInvokeURL" {
+  value = aws_apigatewayv2_stage.MinecraftAPIProductionStage.invoke_url
+}
+
+output "MinecraftAuthAuthority" {
+  value = try(module.MinecraftAPIAuth[0].MinecraftAuthAuthority, null)
+}
+
+output "MinecraftAuthClientID" {
+  value = try(module.MinecraftAPIAuth[0].MinecraftPKCEClientID, null)
+}
+
+output "MinecraftWebUIURL" {
+  value = try(module.MinecraftWebUI[0].CloudFrontURL, null)
 }
 
 

@@ -20,7 +20,8 @@ export default function AuthGateway({
 }>) {
 	const auth = useAuth();
 	const [error, setError] = React.useState<string | null>(null);
-	const currentPath = window.location.pathname || "";
+	const currentPath =
+		typeof window !== "undefined" ? window.location.pathname : "";
 
 	useEffect(() => {
 		if (allowedPaths.includes(currentPath)) {
@@ -62,7 +63,8 @@ export default function AuthGateway({
 
 	useEffect(() => {
 		if (auth.isAuthenticated) {
-			const userGroups = auth.user?.profile["cognito:groups"] as string[];
+			const userGroups =
+				(auth.user?.profile["cognito:groups"] as string[] | undefined) ?? [];
 			if (!userGroups.includes("MinecraftAdminsGroup")) {
 				setError(
 					"Access denied: You do not have permission to view this page.",

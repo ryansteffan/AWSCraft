@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "generate-config": "node scripts/generate-runtime-config.mjs",
+    "predev": "npm run generate-config -- --mode=local",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
