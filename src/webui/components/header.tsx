@@ -1,6 +1,8 @@
 "use client";
 
+import { getAuthConfig } from "@/lib/fetchAuth";
 import Link from "next/link";
+import { SignoutRedirectArgs } from "oidc-client-ts";
 import { useAuth } from "react-oidc-context";
 
 /**
@@ -10,9 +12,13 @@ import { useAuth } from "react-oidc-context";
 export default function Header() {
 	const auth = useAuth();
 
-	const handleLogout = () => {
+	const handleLogout = async () => {
 		if (auth.isAuthenticated) {
-			void auth.signoutRedirect();
+			const config = await getAuthConfig();
+			const clientId = config.client_id;
+			const logoutUri = config.post_logout_redirect_uri;
+			const cognitoDomain = config.authority;
+			window.location.href = `${cognitoDomain}/logout?client_id=${clientId}&logout_uri=${encodeURIComponent(logoutUri)}`;
 		}
 	};
 
