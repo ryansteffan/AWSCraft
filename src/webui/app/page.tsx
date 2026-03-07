@@ -163,8 +163,9 @@ export default function Home() {
 							data instead of demo records.
 						</li>
 						<li>
-							Runtime config is now generated before `dev` and
-							`build`, reducing manual drift.
+							Deploy-time config comes from Terraform, and local
+							development can fall back to `NEXT_PUBLIC_` web UI
+							settings.
 						</li>
 					</ul>
 				</div>
