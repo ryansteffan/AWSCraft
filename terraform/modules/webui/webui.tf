@@ -71,6 +71,14 @@ resource "aws_cloudfront_origin_access_control" "MinecraftWebUIOriginAccess" {
   origin_access_control_origin_type = "s3"
 }
 
+resource "aws_cloudfront_function" "MinecraftWebUIRouteRewrite" {
+  name    = "AWSCraftWebUIRouteRewrite"
+  runtime = "cloudfront-js-2.0"
+  comment = "Rewrite static web UI routes to index.html objects"
+  publish = true
+  code    = file("${path.module}/rewriteFunction.js")
+}
+
 resource "aws_cloudfront_distribution" "s3_distribution" {
   origin {
     domain_name              = aws_s3_bucket.webui_bucket.bucket_regional_domain_name
@@ -90,6 +98,12 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
     allowed_methods  = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
     cached_methods   = ["GET", "HEAD"]
     target_origin_id = aws_s3_bucket.webui_bucket.id
+
+    // Associate the rewrite functions.
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.MinecraftWebUIRouteRewrite.arn
+    }
 
     forwarded_values {
       query_string = false

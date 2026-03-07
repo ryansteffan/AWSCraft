@@ -35,4 +35,3 @@ ssh/
 
 # Ignore infracost files
 terraform/.infracost/
-src/webui/public/api-config.json
