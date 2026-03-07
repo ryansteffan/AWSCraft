@@ -112,10 +112,9 @@ variable "MinecraftAuthLogoutURL" {
 locals {
   MinecraftAuthCallbackOrigin = regex("https?://[^/]+", var.MinecraftAuthCallbackURL)
   MinecraftAuthLogoutOrigin   = regex("https?://[^/]+", var.MinecraftAuthLogoutURL)
-  MinecraftAPIAllowedOrigins  = distinct([
+  MinecraftAPIAllowedOrigins = distinct([
     "http://localhost:3000",
-    local.MinecraftAuthCallbackOrigin,
-    local.MinecraftAuthLogoutOrigin,
+    module.MinecraftWebUI[0].CloudFrontURL
   ])
 }
 
@@ -215,13 +214,20 @@ resource "aws_route_table_association" "MinecraftPublicSubnetRouteTableAssociati
 # --------------------------------
 # Setup Cognito if auth is enabled
 # --------------------------------
+
+# Set the values for the auth callback based on if the web UI is enabled 
+locals {
+  MinecraftAuthCallbackURL = var.EnableWebUI ? "${module.MinecraftWebUI[0].CloudFrontURL}/callback" : var.MinecraftAuthCallbackURL
+  MinecraftAuthLogoutURL   = var.EnableWebUI ? "${module.MinecraftWebUI[0].CloudFrontURL}/logout" : var.MinecraftAuthLogoutURL
+}
+
 module "MinecraftAPIAuth" {
   source                   = "./modules/auth"
   count                    = !var.EnablePublicAccess || var.EnableWebUI ? 1 : 0
   MinecraftAdminUsername   = var.AdminEmailAddress
   MinecraftAdminPassword   = var.AdminPassword
-  MinecraftAuthCallbackURL = var.MinecraftAuthCallbackURL
-  MinecraftAuthLogoutURL   = var.MinecraftAuthLogoutURL
+  MinecraftAuthCallbackURL = local.MinecraftAuthCallbackURL
+  MinecraftAuthLogoutURL   = local.MinecraftAuthLogoutURL
 }
 
 # ----------------------------------
@@ -725,8 +731,8 @@ locals {
   MinecraftWebUIAuthConfig = {
     authority                = try(module.MinecraftAPIAuth[0].MinecraftAuthAuthority, null)
     client_id                = try(module.MinecraftAPIAuth[0].MinecraftPKCEClientID, null)
-    redirect_uri             = var.MinecraftAuthCallbackURL
-    post_logout_redirect_uri = var.MinecraftAuthLogoutURL
+    redirect_uri             = module.MinecraftWebUI[0].CloudFrontURL != null ? "${module.MinecraftWebUI[0].CloudFrontURL}/callback" : var.MinecraftAuthCallbackURL
+    post_logout_redirect_uri = module.MinecraftWebUI[0].CloudFrontURL != null ? "${module.MinecraftWebUI[0].CloudFrontURL}/logout" : var.MinecraftAuthLogoutURL
     response_type            = "code"
     scope                    = "email openid profile"
   }
@@ -756,23 +762,6 @@ resource "aws_s3_object" "MinecraftWebUIAPIConfigObject" {
   cache_control = "no-cache, no-store, must-revalidate"
 }
 
-output "MinecraftAPIInvokeURL" {
-  value = aws_apigatewayv2_stage.MinecraftAPIProductionStage.invoke_url
-}
-
-output "MinecraftAuthAuthority" {
-  value = try(module.MinecraftAPIAuth[0].MinecraftAuthAuthority, null)
-}
-
-output "MinecraftAuthClientID" {
-  value = try(module.MinecraftAPIAuth[0].MinecraftPKCEClientID, null)
-}
-
-output "MinecraftWebUIURL" {
-  value = try(module.MinecraftWebUI[0].CloudFrontURL, null)
-}
-
-
 output "PostDeploymentReport" {
   value = <<EOT
 
@@ -784,7 +773,10 @@ output "PostDeploymentReport" {
 
   Here is the details of your deployment:
   - API Gateway URL: ${aws_apigatewayv2_stage.MinecraftAPIProductionStage.invoke_url}
-  - S3 Bucket Name: ${aws_s3_bucket.MinecraftData.bucket}
+  - Auth Authority URL: ${try(module.MinecraftAPIAuth[0].MinecraftAuthAuthority, "Authentication is not enabled")}
+  - Auth Client ID: ${try(module.MinecraftAPIAuth[0].MinecraftPKCEClientID, "Authentication is not enabled")}
+  - WebUI URL: ${try(module.MinecraftWebUI[0].CloudFrontURL, "WebUI is not enabled")}
+  - S3 Data Bucket Name: ${aws_s3_bucket.MinecraftData.bucket}
   - EC2 Instance ID: ${aws_instance.MinecraftServerInstance.id}
   - EC2 Instance Public IP: ${aws_instance.MinecraftServerInstance.public_ip}
   - EC2 Instance Public DNS: ${aws_instance.MinecraftServerInstance.public_dns}
